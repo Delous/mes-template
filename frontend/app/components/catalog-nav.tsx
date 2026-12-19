@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 const links = [
   { href: '/catalogs/units', label: 'Единицы' },
   { href: '/catalogs/items', label: 'Номенклатура' },
+  { href: '/catalogs/stock', label: 'Склад' },
   { href: '/catalogs/workstations', label: 'Рабочие посты' },
   { href: '/catalogs/operation-types', label: 'Типы операций' },
 ];

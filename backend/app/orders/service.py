@@ -51,6 +51,16 @@ async def create_order_tasks(session: AsyncSession, order: Order, lines: list[Or
     try:
         plans = plan_order(items, [dict(id=line.id, item_id=line.item_id, quantity=line.quantity)
                                    for line in lines])
+        # Lock manufactured items in a stable order and reload balances after any
+        # concurrent order commits. Stock and tasks are persisted atomically.
+        locked_items = (await session.scalars(
+            select(Item).where(Item.id.in_(plans)).order_by(Item.id)
+            .with_for_update().execution_options(populate_existing=True)
+        )).all()
+        plans = plan_order(items, [dict(id=line.id, item_id=line.item_id, quantity=line.quantity)
+                                   for line in lines],
+                           stock={item.id: item.quantity_in_stock for item in locked_items
+                                  if item.deleted_at is None})
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     operations = dict((await session.execute(select(OperationType.id, OperationType.name))).all())
@@ -58,8 +68,22 @@ async def create_order_tasks(session: AsyncSession, order: Order, lines: list[Or
     units = dict((await session.execute(select(Unit.id, Unit.symbol))).all())
     snapshots = {item_id: snapshot_routes(plan, items, operations, workstations, units)
                  for item_id, plan in plans.items()}
-    steps = plan_step_tasks(snapshots)
+    stocked_items = {item_id for item_id, plan in plans.items() if plan['stock_quantity'] > 0}
+    steps = plan_step_tasks(snapshots, stocked_items)
     tasks = {}
+    for item in locked_items:
+        if item.id not in stocked_items:
+            continue
+        quantity = plans[item.id]['stock_quantity']
+        item.quantity_in_stock -= quantity
+        task = Task(task_type='operation', status='done',
+                    description=f"{order.number} | {item.name} | Со склада",
+                    planned_quantity=quantity, actual_quantity=quantity,
+                    defect_quantity=Decimal('0'), order_id=order.id,
+                    order_line_id=plans[item.id]['line_id'], item_id=item.id,
+                    routes=[], route_key=None, step_number=None, workstation_id=None)
+        session.add(task)
+        tasks[item.id, None, None] = task
     for key, step in steps.items():
         item_id, route_key, step_number = key
         task = Task(task_type='operation', status='waiting',
@@ -73,7 +97,7 @@ async def create_order_tasks(session: AsyncSession, order: Order, lines: list[Or
         tasks[key] = task
     await session.flush()
     for key, step in steps.items():
-        for dependency in sorted(step['dependencies']):
+        for dependency in sorted(step['dependencies'], key=str):
             session.add(TaskDependency(task_id=tasks[key].id,
                                        depends_on_task_id=tasks[dependency].id))
 

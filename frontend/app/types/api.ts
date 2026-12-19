@@ -108,6 +108,7 @@ export type ItemRoute = {
 };
 
 export type ItemDto = BaseCatalogDto & {
+  quantity_in_stock: string;
   routes: ItemRoute[];
   group_uuid: string;
   is_main: boolean;
@@ -119,6 +120,7 @@ export type ItemDto = BaseCatalogDto & {
 };
 
 export type ItemPayload = {
+  quantity_in_stock?: string;
   routes?: ItemRoute[];
   name: string;
   unit_id: number;

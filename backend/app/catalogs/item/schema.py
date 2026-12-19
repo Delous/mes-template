@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from app.catalogs.common.schema import ListResponse, UnitSummary
 
 class RouteMaterial(BaseModel):
@@ -71,6 +71,7 @@ class ItemBase(RoutesMixin):
     unit_id: int = Field(gt=0)
     description: str | None = None
     is_product: bool = False
+    quantity_in_stock: Decimal = Field(default=Decimal('0'), ge=0, max_digits=18, decimal_places=2)
 class ItemCreate(ItemBase): pass
 class ItemUpdate(RoutesMixin):
     routes: list[ItemRoute] | None = None
@@ -79,6 +80,14 @@ class ItemUpdate(RoutesMixin):
     unit_id: int | None = Field(default=None, gt=0)
     description: str | None = None
     is_product: bool | None = None
+    quantity_in_stock: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+
+    @field_validator('quantity_in_stock')
+    @classmethod
+    def stock_not_null(cls, value):
+        if value is None:
+            raise ValueError('Количество на складе не может быть null')
+        return value
 class ItemResponse(ItemBase):
     group_uuid: UUID
     is_main: bool
