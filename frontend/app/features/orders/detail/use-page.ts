@@ -3,7 +3,14 @@
 import { toOrderDetailView, type OrderDetailView } from '@/lib/view-models';
 
 import { useAuth } from '@/components/auth-context';
-import { deleteOrder, getAllItems, getOrder, normalizeApiError, updateOrder } from '@/lib/api';
+import {
+  deleteOrder,
+  getAllItems,
+  getOrder,
+  normalizeApiError,
+  reserveOrder,
+  updateOrder,
+} from '@/lib/api';
 import { toOrderPlanningPayload } from '@/lib/order-planning';
 import { useListQuery } from '@/lib/use-list-query';
 import { filterTasks } from '@/features/tasks/filter-tasks';
@@ -21,6 +28,7 @@ export function useOrderPage() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reserving, setReserving] = useState(false);
   const [items, setItems] = useState<ItemDto[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +85,20 @@ export function useOrderPage() {
     }
   }
 
+  async function handleReserve() {
+    if (!order || reserving || order.status !== 'created') return;
+    setReserving(true);
+    setError(null);
+    try {
+      const reserved = await reserveOrder(order.id);
+      setOrder(toOrderDetailView(reserved, items));
+    } catch (caughtError) {
+      setError(normalizeApiError(caughtError));
+    } finally {
+      setReserving(false);
+    }
+  }
+
   const visibleTasks = filterTasks(order?.tasks ?? [], taskQuery);
   return {
     user,
@@ -84,9 +106,11 @@ export function useOrderPage() {
     loading,
     deleting,
     saving,
+    reserving,
     error,
     handleDelete,
     handleSave,
+    handleReserve,
     taskQuery,
     setTaskQuery,
     visibleTasks,

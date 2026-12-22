@@ -11,6 +11,7 @@ from app.db.models.workstation import Workstation
 from app.db.models.order import Order, OrderLine
 from app.db.models.task import Task, TaskDependency
 from app.db.models.task_history import TaskHistory
+from app.db.models.warehouse import Warehouse, WarehouseStock, Reservation
 
 
 __all__ = [
@@ -28,4 +29,7 @@ __all__ = [
     "Task",
     "TaskDependency",
     "TaskHistory",
+    "Warehouse",
+    "WarehouseStock",
+    "Reservation",
 ]

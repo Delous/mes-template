@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { defaultListQuery, type ListQuery } from '@/lib/list-query';
 import { FormField, SelectField } from './form-fields';
 import { getTaskStatusLabel, getTaskTypeLabel } from './task-status';
-import type { TaskStatus, TaskType } from '@/types/api';
+import { taskStatuses, type TaskType } from '@/types/api';
 
 type Props = {
   query: ListQuery;
@@ -67,7 +67,6 @@ export function ListTools({
   );
 }
 
-const statuses: TaskStatus[] = ['in_progress', 'waiting', 'to_do', 'blocked', 'done', 'cancelled'];
 const taskTypes: TaskType[] = ['operation', 'quality_review'];
 
 export function TaskListTools({ query, onChange }: Pick<Props, 'query' | 'onChange'>) {
@@ -88,7 +87,7 @@ export function TaskListTools({ query, onChange }: Pick<Props, 'query' | 'onChan
         value={query.status}
         options={[
           { id: 'all', name: 'Все статусы' },
-          ...statuses.map((id) => ({ id, name: getTaskStatusLabel(id) })),
+          ...taskStatuses.map((id) => ({ id, name: getTaskStatusLabel(id) })),
         ]}
         onChange={(status) => onChange({ ...query, status })}
       />

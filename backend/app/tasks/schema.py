@@ -8,7 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 TaskType = Literal["operation", "quality_review"]
-TaskStatus = Literal["waiting", "to_do", "in_progress", "blocked", "done", "cancelled"]
+TaskStatus = Literal[
+    "waiting_reservation", "waiting", "to_do", "in_progress", "blocked", "done", "cancelled"
+]
 TaskUpdateStatus = Literal[
     "to_do",
     "in_progress",

@@ -164,7 +164,7 @@ function TaskActions({
 
   return (
     <Flex gap="2" wrap="wrap" align="center">
-      {role === 'admin' && ['to_do', 'blocked'].includes(task.status) ? (
+      {role === 'admin' && ['waiting', 'to_do', 'blocked'].includes(task.status) ? (
         <Button
           size="2"
           color="red"

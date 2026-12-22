@@ -151,5 +151,8 @@ def plan_step_tasks(snapshots, stocked_items=()):
                         dependencies.update(terminal_steps.get(material.get('input_item_id'), set()))
                 tasks[item_id, route['key'], number] = dict(
                     planned_quantity=Decimal(route['planned_quantity']),
-                    workstation_id=step['workstation_id'], dependencies=dependencies)
+                    workstation_id=step['workstation_id'],
+                    materials=step['materials'],
+                    dependencies=dependencies,
+                )
     return tasks

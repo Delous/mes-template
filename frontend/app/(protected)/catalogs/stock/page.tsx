@@ -12,6 +12,7 @@ import {
 import { pageSize } from '@/features/catalogs/items/model';
 import { PageFilters } from '@/features/catalogs/items/sections';
 import { StockTable } from '@/features/catalogs/stock/stock-table';
+import { StockAdjustmentDialog } from '@/features/catalogs/stock/stock-adjustment-dialog';
 import { useStockPage } from '@/features/catalogs/stock/use-page';
 import { Card } from '@radix-ui/themes';
 
@@ -21,7 +22,14 @@ export default function StockPage() {
     <PageLayout>
       <PageHeader
         title="Склад"
-        description="Количество сохраняется при нажатии Enter или выходе из поля."
+        description={
+          !model.loading && !model.error && !model.warehouseId ? 'Склад не настроен.' : undefined
+        }
+        action={
+          model.warehouseId ? (
+            <StockAdjustmentDialog items={model.catalogItems} onAdjust={model.adjust} />
+          ) : undefined
+        }
       />
       <CatalogNav />
       <ErrorNotice message={model.error} />
@@ -33,7 +41,7 @@ export default function StockPage() {
       ) : (
         <>
           <Card>
-            <StockTable items={model.items} onSave={model.saveQuantity} />
+            <StockTable items={model.items} />
           </Card>
           <Pagination
             page={model.page}

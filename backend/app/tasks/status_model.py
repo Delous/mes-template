@@ -7,6 +7,7 @@ USER_ROLES = {
 TASK_TYPES = {"operation", "quality_review"}
 
 TASK_STATUSES = {
+    "waiting_reservation",
     "waiting",
     "to_do",
     "in_progress",
@@ -23,6 +24,7 @@ TaskStatusFlowType = dict[str, StatusTransitionsType]
 
 
 TASK_STATUS_FLOW: TaskStatusFlowType = {
+    "waiting_reservation": {"cancelled": {"roles": {"admin"}}},
     "waiting": {
         "cancelled": {
             "roles": {"admin"},

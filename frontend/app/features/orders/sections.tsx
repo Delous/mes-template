@@ -8,7 +8,7 @@ import {
   PageHeader,
   Pagination,
 } from '@/components/page-tools';
-import { Badge, Button, Card } from '@radix-ui/themes';
+import { Badge, Button, Card, Flex } from '@radix-ui/themes';
 import { Eye, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { pageSize } from './model';
@@ -36,9 +36,12 @@ export function PageError({ model }: { model: Pick<PageModel, 'error'> }) {
 export function OrdersTable({
   model,
 }: {
-  model: Pick<PageModel, 'orders' | 'page' | 'setPage' | 'total' | 'loading'>;
+  model: Pick<
+    PageModel,
+    'orders' | 'page' | 'setPage' | 'total' | 'loading' | 'reservingId' | 'handleReserve'
+  >;
 }) {
-  const { orders, page, setPage, total, loading } = model;
+  const { orders, page, setPage, total, loading, reservingId, handleReserve } = model;
   return loading ? (
     <LoadingState label="Загружаем заказы" />
   ) : orders.length === 0 ? (
@@ -75,13 +78,22 @@ export function OrdersTable({
               key: 'column-5',
               header: '',
               cell: (order) => (
-                <>
+                <Flex gap="2" wrap="wrap">
+                  {order.status === 'created' ? (
+                    <Button
+                      size="2"
+                      disabled={reservingId !== null}
+                      onClick={() => void handleReserve(order.id)}
+                    >
+                      {reservingId === order.id ? 'Резервируем…' : 'Зарезервировать'}
+                    </Button>
+                  ) : null}
                   <Button asChild size="2" variant="soft" color="gray">
                     <Link href={`/orders/${order.id}`}>
                       <Eye size={15} /> Открыть
                     </Link>
                   </Button>
-                </>
+                </Flex>
               ),
             },
           ]}

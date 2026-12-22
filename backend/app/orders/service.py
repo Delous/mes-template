@@ -10,15 +10,13 @@ from sqlalchemy.orm import selectinload
 
 from app.core.schema import UserPublic
 from app.db.models.item import Item
-from app.db.models.operation_type import OperationType
-from app.db.models.workstation import Workstation
-from app.db.models.unit import Unit
-from app.tasks.planning import plan_order, plan_step_tasks, snapshot_routes
 from app.db.models.order import Order, OrderLine
 from app.db.models.task import Task, TaskDependency
 from app.db.models.task_history import TaskHistory
+from app.orders.planning import build_plan
+from app.orders.reservations import reserve_materials
 from app.orders.schema import CreateOrderRequest, UpdateOrderRequest
-from app.tasks.service import activate_ready_tasks
+from app.tasks.planning import plan_step_tasks
 
 
 def order_options():
@@ -30,7 +28,10 @@ def order_detail_options():
         selectinload(Order.lines),
         selectinload(Order.tasks).selectinload(Task.item),
         selectinload(Order.tasks).selectinload(Task.order),
-        selectinload(Order.tasks).selectinload(Task.dependencies).selectinload(TaskDependency.depends_on_task).selectinload(Task.item),
+        selectinload(Order.tasks)
+        .selectinload(Task.dependencies)
+        .selectinload(TaskDependency.depends_on_task)
+        .selectinload(Task.item),
     ]
 
 
@@ -45,61 +46,35 @@ async def get_active_item(session: AsyncSession, item_id: int) -> Item:
 
 
 async def create_order_tasks(session: AsyncSession, order: Order, lines: list[OrderLine]) -> None:
-    records = (await session.scalars(select(Item))).all()
-    items = {item.id: dict(id=item.id, name=item.name, unit_id=item.unit_id, routes=item.routes)
-             for item in records}
-    try:
-        plans = plan_order(items, [dict(id=line.id, item_id=line.item_id, quantity=line.quantity)
-                                   for line in lines])
-        # Lock manufactured items in a stable order and reload balances after any
-        # concurrent order commits. Stock and tasks are persisted atomically.
-        locked_items = (await session.scalars(
-            select(Item).where(Item.id.in_(plans)).order_by(Item.id)
-            .with_for_update().execution_options(populate_existing=True)
-        )).all()
-        plans = plan_order(items, [dict(id=line.id, item_id=line.item_id, quantity=line.quantity)
-                                   for line in lines],
-                           stock={item.id: item.quantity_in_stock for item in locked_items
-                                  if item.deleted_at is None})
-    except ValueError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
-    operations = dict((await session.execute(select(OperationType.id, OperationType.name))).all())
-    workstations = dict((await session.execute(select(Workstation.id, Workstation.name))).all())
-    units = dict((await session.execute(select(Unit.id, Unit.symbol))).all())
-    snapshots = {item_id: snapshot_routes(plan, items, operations, workstations, units)
-                 for item_id, plan in plans.items()}
-    stocked_items = {item_id for item_id, plan in plans.items() if plan['stock_quantity'] > 0}
-    steps = plan_step_tasks(snapshots, stocked_items)
+    items, plans, snapshots = await build_plan(session, lines)
+    steps = plan_step_tasks(snapshots)
     tasks = {}
-    for item in locked_items:
-        if item.id not in stocked_items:
-            continue
-        quantity = plans[item.id]['stock_quantity']
-        item.quantity_in_stock -= quantity
-        task = Task(task_type='operation', status='done',
-                    description=f"{order.number} | {item.name} | Со склада",
-                    planned_quantity=quantity, actual_quantity=quantity,
-                    defect_quantity=Decimal('0'), order_id=order.id,
-                    order_line_id=plans[item.id]['line_id'], item_id=item.id,
-                    routes=[], route_key=None, step_number=None, workstation_id=None)
-        session.add(task)
-        tasks[item.id, None, None] = task
     for key, step in steps.items():
         item_id, route_key, step_number = key
-        task = Task(task_type='operation', status='waiting',
-                    description=f"{order.number} | {items[item_id]['name']}",
-                    planned_quantity=step['planned_quantity'], actual_quantity=Decimal('0'),
-                    defect_quantity=Decimal('0'), order_id=order.id,
-                    order_line_id=plans[item_id]['line_id'], item_id=item_id,
-                    routes=snapshots[item_id], route_key=route_key, step_number=step_number,
-                    workstation_id=step['workstation_id'])
+        task = Task(
+            task_type="operation",
+            status="waiting_reservation",
+            description=f"{order.number} | {items[item_id]['name']}",
+            planned_quantity=step["planned_quantity"],
+            actual_quantity=Decimal(0),
+            defect_quantity=Decimal(0),
+            order_id=order.id,
+            order_line_id=plans[item_id]["line_id"],
+            item_id=item_id,
+            routes=snapshots[item_id],
+            route_key=route_key,
+            step_number=step_number,
+            workstation_id=step["workstation_id"],
+        )
         session.add(task)
         tasks[key] = task
     await session.flush()
+
     for key, step in steps.items():
-        for dependency in sorted(step['dependencies'], key=str):
-            session.add(TaskDependency(task_id=tasks[key].id,
-                                       depends_on_task_id=tasks[dependency].id))
+        for dependency in sorted(step["dependencies"]):
+            session.add(
+                TaskDependency(task_id=tasks[key].id, depends_on_task_id=tasks[dependency].id)
+            )
 
 
 async def create_order(session: AsyncSession, payload: CreateOrderRequest) -> Order:
@@ -126,20 +101,25 @@ async def create_order(session: AsyncSession, payload: CreateOrderRequest) -> Or
         await session.flush()
         lines.append(line)
     await create_order_tasks(session, order, lines)
-    # Autoflush is disabled: persist every dependency before checking readiness.
-    # activate_ready_tasks eagerly loads dependencies, avoiding async lazy loads.
-    await session.flush()
-    await activate_ready_tasks(session)
     await session.flush()
     return await get_order_by_id(session, order.id)
 
 
-async def get_order_by_id(session: AsyncSession, order_id: int) -> Order:
-    result = await session.execute(
+async def reserve_order(session: AsyncSession, order_id: int, user: UserPublic) -> Order:
+    order = await get_order_by_id(session, order_id, lock=True)
+    await reserve_materials(session, order, user)
+    return await get_order_by_id(session, order_id)
+
+
+async def get_order_by_id(session: AsyncSession, order_id: int, *, lock: bool = False) -> Order:
+    query = (
         select(Order)
         .options(*order_detail_options())
         .where(Order.id == order_id)
     )
+    if lock:
+        query = query.with_for_update()
+    result = await session.execute(query)
     order = result.scalar_one_or_none()
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -163,7 +143,7 @@ async def delete_order(session: AsyncSession, order_id: int, user: UserPublic) -
             detail="Admin access required",
         )
 
-    result = await session.execute(select(Order).where(Order.id == order_id))
+    result = await session.execute(select(Order).where(Order.id == order_id).with_for_update())
     order = result.scalar_one_or_none()
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")

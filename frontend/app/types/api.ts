@@ -108,7 +108,6 @@ export type ItemRoute = {
 };
 
 export type ItemDto = BaseCatalogDto & {
-  quantity_in_stock: string;
   routes: ItemRoute[];
   group_uuid: string;
   is_main: boolean;
@@ -120,7 +119,6 @@ export type ItemDto = BaseCatalogDto & {
 };
 
 export type ItemPayload = {
-  quantity_in_stock?: string;
   routes?: ItemRoute[];
   name: string;
   unit_id: number;
@@ -209,7 +207,16 @@ export type OrderDetailDto = OrderDto & {
 };
 
 export type TaskType = 'operation' | 'quality_review';
-export type TaskStatus = 'waiting' | 'to_do' | 'in_progress' | 'blocked' | 'done' | 'cancelled';
+export const taskStatuses = [
+  'waiting_reservation',
+  'in_progress',
+  'waiting',
+  'to_do',
+  'blocked',
+  'done',
+  'cancelled',
+] as const;
+export type TaskStatus = (typeof taskStatuses)[number];
 export type TaskUpdateStatus = TaskStatus | 'rejected';
 
 export type TaskDto = {
@@ -284,4 +291,21 @@ export type CycleConflictDetail = {
   message: string;
   item_id: number;
   item_name: string;
+};
+
+export type WarehouseDto = { id: number; name: string };
+export type WarehouseStockDto = {
+  id: number;
+  warehouse_id: number;
+  item_id: number;
+  item_name: string;
+  unit_id: number;
+  unit: string;
+  quantity: string;
+  reserved_quantity: string;
+};
+
+export type StockAdjustment = {
+  action: 'add' | 'remove';
+  lines: { item_id: number; quantity: string }[];
 };

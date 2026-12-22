@@ -2,7 +2,7 @@
 
 import { toOrderView, type OrderView } from '@/lib/view-models';
 
-import { getOrders, normalizeApiError } from '@/lib/api';
+import { getOrders, normalizeApiError, reserveOrder } from '@/lib/api';
 import { useCallback, useEffect, useState } from 'react';
 import { pageSize } from './model';
 
@@ -11,6 +11,7 @@ export function useOrdersPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [reservingId, setReservingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
@@ -28,10 +29,24 @@ export function useOrdersPage() {
     }
   }, [page]);
 
+  async function handleReserve(id: number) {
+    if (reservingId !== null) return;
+    setReservingId(id);
+    setError(null);
+    try {
+      const reserved = toOrderView(await reserveOrder(id));
+      setOrders((current) => current.map((order) => (order.id === id ? reserved : order)));
+    } catch (caughtError) {
+      setError(normalizeApiError(caughtError));
+    } finally {
+      setReservingId(null);
+    }
+  }
+
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
 
-  return { orders, page, setPage, total, loading, error };
+  return { orders, page, setPage, total, loading, error, reservingId, handleReserve };
 }
 export type PageModel = ReturnType<typeof useOrdersPage>;

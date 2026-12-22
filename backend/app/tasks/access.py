@@ -171,6 +171,7 @@ def validate_task_update_payload(
 
 def task_status_order_expression():
     return case(
+        (Task.status == "waiting_reservation", 0),
         (Task.status == "in_progress", 1),
         (Task.status == "waiting", 2),
         (Task.status == "to_do", 3),

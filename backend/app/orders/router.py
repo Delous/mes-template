@@ -45,6 +45,15 @@ async def get_order(
     return await service.get_order_by_id(session, id)
 
 
+@router.post("/{id}/reserve", response_model=OrderDetailResponse)
+async def reserve_order(
+    id: Annotated[int, Path(gt=0)],
+    session: AsyncSession = Depends(get_session),
+    user: UserPublic = Depends(get_current_user),
+):
+    return await service.reserve_order(session, id, user)
+
+
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_order(
     id: Annotated[int, Path(gt=0)],

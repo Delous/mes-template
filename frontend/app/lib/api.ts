@@ -19,6 +19,9 @@ import type {
   UpdateTaskPayload,
   UpdateOrderPayload,
   UpdateUserPayload,
+  WarehouseDto,
+  StockAdjustment,
+  WarehouseStockDto,
 } from '@/types/api';
 
 // Kept as a switchable seam for local development. The production API is used by default.
@@ -180,6 +183,25 @@ export async function deleteOrder(id: number) {
 export async function updateOrder(id: number, payload: UpdateOrderPayload) {
   const response = await apiClient.patch<OrderDetailDto>(`/api/v1/orders/${id}`, payload);
   return response.data;
+}
+
+export async function reserveOrder(id: number) {
+  const response = await apiClient.post<OrderDetailDto>(`/api/v1/orders/${id}/reserve`);
+  return response.data;
+}
+
+export async function getWarehouses() {
+  const response = await apiClient.get<WarehouseDto[]>('/api/v1/warehouses');
+  return response.data;
+}
+
+export async function getWarehouseStock(id: number) {
+  const response = await apiClient.get<WarehouseStockDto[]>(`/api/v1/warehouses/${id}/stock`);
+  return response.data;
+}
+
+export async function adjustWarehouseStock(id: number, adjustment: StockAdjustment) {
+  await apiClient.post(`/api/v1/warehouses/${id}/adjustments`, adjustment);
 }
 
 export async function getCatalog<R extends CatalogResource>(

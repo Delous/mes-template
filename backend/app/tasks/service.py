@@ -13,6 +13,7 @@ from app.db.models.item import Item
 from app.db.models.task import Task, TaskDependency
 from app.db.models.order import Order
 from app.db.models.task_history import TaskHistory
+from app.stock import consume_task_reservations
 from app.tasks.access import (
     can_view_task,
     task_status_order_expression,
@@ -45,11 +46,11 @@ def task_options():
     ]
 
 
-async def activate_ready_tasks(session: AsyncSession) -> None:
+async def activate_ready_tasks(session: AsyncSession, order_id: int) -> None:
     result = await session.execute(
         select(Task)
         .options(selectinload(Task.dependencies).selectinload(TaskDependency.depends_on_task))
-        .where(Task.status == "waiting")
+        .where(Task.order_id == order_id, Task.status == "waiting")
     )
     waiting_tasks = result.scalars().all()
 
@@ -153,6 +154,13 @@ async def update_task(
     payload: UpdateTaskRequest,
     user: UserPublic,
 ):
+    # Serialize transitions with reservation and dependency activation for this order.
+    await session.scalar(
+        select(Order.id)
+        .join(Task, Task.order_id == Order.id)
+        .where(Task.id == task_id)
+        .with_for_update(of=Order)
+    )
     task = await get_task_record(session, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -197,7 +205,9 @@ async def update_task(
     )
 
     if task.status in {"done", "cancelled"}:
-        await activate_ready_tasks(session)
+        await consume_task_reservations(session, task.id)
+        await session.flush()
+        await activate_ready_tasks(session, task.order_id)
 
     await session.flush()
     return await get_task_record(session, task.id)

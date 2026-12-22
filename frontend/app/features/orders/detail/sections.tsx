@@ -13,15 +13,23 @@ import type { PageModel } from './use-page';
 export function PageHeading({
   model,
 }: {
-  model: Pick<PageModel, 'user' | 'order' | 'deleting' | 'handleDelete'>;
+  model: Pick<
+    PageModel,
+    'user' | 'order' | 'deleting' | 'handleDelete' | 'reserving' | 'handleReserve'
+  >;
 }) {
-  const { user, order, deleting, handleDelete } = model;
+  const { user, order, deleting, handleDelete, reserving, handleReserve } = model;
   return (
     <PageHeader
       title={order ? `Заказ ${order.number}` : 'Заказ'}
       description={order ? `Статус: ${order.status} · Создан: ${order.createdLabel}` : undefined}
       action={
         <Flex gap="2" wrap="wrap">
+          {order?.status === 'created' ? (
+            <Button onClick={() => void handleReserve()} disabled={reserving}>
+              {reserving ? 'Резервируем…' : 'Зарезервировать'}
+            </Button>
+          ) : null}
           {order && user?.role === 'admin' ? (
             <DeleteButton
               label="Удалить заказ"

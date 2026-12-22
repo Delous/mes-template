@@ -1,65 +1,101 @@
 'use client';
 
-import { getAllCatalog, getCatalog, updateCatalogItem } from '@/lib/api';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  adjustWarehouseStock,
+  getAllCatalog,
+  getAllItems,
+  getWarehouses,
+  getWarehouseStock,
+  normalizeApiError,
+} from '@/lib/api';
 import { useListQuery } from '@/lib/use-list-query';
-import type { ItemDto, UnitDto } from '@/types/api';
-import { useCallback, useEffect, useState } from 'react';
-import { normalizeApiError } from '@/lib/api';
+import type { ItemDto, StockAdjustment, UnitDto, WarehouseStockDto } from '@/types/api';
 import { pageSize } from '../items/model';
 
 export function useStockPage() {
-  const [items, setItems] = useState<ItemDto[]>([]);
+  const [stock, setStock] = useState<WarehouseStockDto[]>([]);
+  const [catalogItems, setCatalogItems] = useState<ItemDto[]>([]);
   const [units, setUnits] = useState<UnitDto[]>([]);
-  const [total, setTotal] = useState(0);
+  const [warehouseId, setWarehouseId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { query, setQuery, page, setPage } = useListQuery('name_asc');
 
   useEffect(() => {
     let active = true;
-    void getAllCatalog('units')
-      .then((listed) => {
-        if (active) setUnits(listed);
-      })
-      .catch((e) => {
-        if (active) setError(normalizeApiError(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    const timer = setTimeout(async () => {
-      setError(null);
+    async function load() {
       try {
-        // Every item, including variants, has its own stock balance.
-        const listed = await getCatalog('items', page, pageSize, false, false, false, query);
+        const [warehouses, units, items] = await Promise.all([
+          getWarehouses(),
+          getAllCatalog('units'),
+          getAllItems(false),
+        ]);
+        const id = warehouses[0]?.id;
+        const balances = id ? await getWarehouseStock(id) : [];
         if (!active) return;
-        if (page > 1 && !listed.items.length) {
-          setPage(Math.max(1, Math.ceil(listed.total / pageSize)));
-          return;
-        }
-        setItems(listed.items);
-        setTotal(listed.total);
-      } catch (e) {
-        if (active) setError(normalizeApiError(e));
+        setUnits(units);
+        setCatalogItems(items);
+        setWarehouseId(id ?? null);
+        setStock(balances);
+      } catch (error) {
+        if (active) setError(normalizeApiError(error));
       } finally {
         if (active) setLoading(false);
       }
-    }, 250);
+    }
+    void load();
     return () => {
-      clearTimeout(timer);
       active = false;
     };
-  }, [page, query, setPage]);
-
-  const saveQuantity = useCallback(async (id: number, quantity: string) => {
-    const saved = await updateCatalogItem('items', id, { quantity_in_stock: quantity });
-    setItems((current) => current.map((item) => (item.id === id ? saved : item)));
   }, []);
 
-  return { items, units, query, setQuery, page, setPage, total, loading, error, saveQuantity };
+  const filtered = useMemo(() => {
+    const search = query.search.trim().toLocaleLowerCase('ru');
+    const catalog = new Map(catalogItems.map((item) => [item.id, item]));
+    const rows = stock.filter((row) => {
+      const item = catalog.get(row.item_id);
+      if (query.unit_id !== 'all' && String(row.unit_id) !== query.unit_id) return false;
+      if (query.is_product !== 'all' && String(item?.is_product) !== query.is_product) return false;
+      return [row.item_name, row.item_id, item?.description].some((value) =>
+        String(value ?? '')
+          .toLocaleLowerCase('ru')
+          .includes(search),
+      );
+    });
+    const direction = query.sort.endsWith('_desc') ? -1 : 1;
+    return rows.sort(
+      (a, b) =>
+        direction *
+        (query.sort.startsWith('id_')
+          ? a.item_id - b.item_id
+          : a.item_name.localeCompare(b.item_name, 'ru')),
+    );
+  }, [stock, catalogItems, query]);
+
+  async function adjust(adjustment: StockAdjustment) {
+    if (!warehouseId) throw new Error('Склад не найден');
+    await adjustWarehouseStock(warehouseId, adjustment);
+    setError(null);
+    try {
+      setStock(await getWarehouseStock(warehouseId));
+    } catch (error) {
+      setError(`Количество изменено, но обновить остатки не удалось. ${normalizeApiError(error)}`);
+    }
+  }
+
+  return {
+    items: filtered.slice((page - 1) * pageSize, page * pageSize),
+    total: filtered.length,
+    catalogItems,
+    units,
+    warehouseId,
+    query,
+    setQuery,
+    page,
+    setPage,
+    loading,
+    error,
+    adjust,
+  };
 }

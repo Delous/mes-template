@@ -1,7 +1,6 @@
 import type { ListQuery } from '../../lib/list-query';
-import type { TaskDto } from '../../types/api';
+import { taskStatuses as statuses, type TaskDto } from '../../types/api';
 
-const statuses = ['in_progress', 'waiting', 'to_do', 'blocked', 'done', 'cancelled'];
 const priorities = { high: 0, medium: 1 };
 const compareText = (a: string, b: string) =>
   a.toLocaleLowerCase('ru').localeCompare(b.toLocaleLowerCase('ru'), 'ru');
