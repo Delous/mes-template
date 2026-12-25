@@ -3,6 +3,7 @@ import type {
   ItemDto,
   OrderDetailDto,
   OrderDto,
+  OrderStatus,
   TaskDto,
   UnitDto,
 } from '@/types/api';
@@ -29,9 +30,15 @@ export function toTaskView(task: TaskDto) {
 }
 export type TaskView = ReturnType<typeof toTaskView>;
 
+const orderStatusLabels: Record<OrderStatus, string> = {
+  created: 'Создан',
+  reserved: 'Зарезервирован',
+};
+
 export function toOrderView(order: OrderDto) {
   return {
     ...order,
+    statusLabel: orderStatusLabels[order.status] ?? 'Неизвестный статус',
     createdLabel: formatDate(order.created_at),
     quantityLabel: formatQuantity(
       order.lines.reduce((sum, line) => sum + Number(line.quantity), 0),

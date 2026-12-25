@@ -73,12 +73,17 @@ export function useStockPage() {
     );
   }, [stock, catalogItems, query]);
 
+  async function refreshStock() {
+    if (!warehouseId) throw new Error('Склад не найден');
+    setStock(await getWarehouseStock(warehouseId));
+    setError(null);
+  }
+
   async function adjust(adjustment: StockAdjustment) {
     if (!warehouseId) throw new Error('Склад не найден');
     await adjustWarehouseStock(warehouseId, adjustment);
-    setError(null);
     try {
-      setStock(await getWarehouseStock(warehouseId));
+      await refreshStock();
     } catch (error) {
       setError(`Количество изменено, но обновить остатки не удалось. ${normalizeApiError(error)}`);
     }
@@ -86,6 +91,8 @@ export function useStockPage() {
 
   return {
     items: filtered.slice((page - 1) * pageSize, page * pageSize),
+    stock,
+    refreshStock,
     total: filtered.length,
     catalogItems,
     units,

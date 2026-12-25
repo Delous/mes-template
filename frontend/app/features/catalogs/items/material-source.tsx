@@ -31,8 +31,8 @@ export function MaterialSource({
           })
         }
       >
-        <Select.Trigger placeholder="Выберите источник" />
-        <Select.Content>
+        <Select.Trigger placeholder="Выберите источник" style={{ width: '100%', minWidth: 0 }} />
+        <Select.Content position="popper">
           <Select.Group>
             <Select.Label>Номенклатура</Select.Label>
             {items.map((item) => (

@@ -22,7 +22,9 @@ export function PageHeading({
   return (
     <PageHeader
       title={order ? `Заказ ${order.number}` : 'Заказ'}
-      description={order ? `Статус: ${order.status} · Создан: ${order.createdLabel}` : undefined}
+      description={
+        order ? `Статус: ${order.statusLabel} · Создан: ${order.createdLabel}` : undefined
+      }
       action={
         <Flex gap="2" wrap="wrap">
           {order?.status === 'created' ? (

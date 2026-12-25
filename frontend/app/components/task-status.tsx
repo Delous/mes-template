@@ -4,7 +4,7 @@ import type { TaskStatus, TaskType, TaskUpdateStatus } from '@/types/api';
 
 const statusLabels: Record<TaskUpdateStatus, string> = {
   waiting_reservation: 'В ожидании резерва',
-  waiting: 'Ожидает задачи',
+  waiting: 'Ожидает предыдущих задач',
   to_do: 'К выполнению',
   in_progress: 'В работе',
   blocked: 'Заблокирована',
@@ -20,7 +20,7 @@ const taskTypeLabels: Record<TaskType, string> = {
 
 const colors: Record<TaskUpdateStatus, React.ComponentProps<typeof Badge>['color']> = {
   waiting_reservation: 'amber',
-  waiting: 'red',
+  waiting: 'amber',
   to_do: 'blue',
   in_progress: 'amber',
   blocked: 'red',
@@ -30,11 +30,7 @@ const colors: Record<TaskUpdateStatus, React.ComponentProps<typeof Badge>['color
 };
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
-  return (
-    <Badge color={colors[status]}>
-      {status === 'waiting' ? 'Заблокирована' : statusLabels[status]}
-    </Badge>
-  );
+  return <Badge color={colors[status]}>{getTaskStatusLabel(status)}</Badge>;
 }
 
 export function TaskTypeBadge({ type }: { type: TaskType }) {
@@ -42,7 +38,7 @@ export function TaskTypeBadge({ type }: { type: TaskType }) {
 }
 
 export function getTaskStatusLabel(status: TaskStatus) {
-  return statusLabels[status];
+  return statusLabels[status] ?? 'Неизвестный статус';
 }
 
 export function getTaskTypeLabel(type: TaskType) {

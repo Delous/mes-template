@@ -58,11 +58,7 @@ export function OrdersTable({
             {
               key: 'column-2',
               header: 'Статус',
-              cell: (order) => (
-                <>
-                  <Badge>{order.status}</Badge>
-                </>
-              ),
+              cell: (order) => <Badge>{order.statusLabel}</Badge>,
             },
             {
               key: 'column-3',

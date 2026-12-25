@@ -27,7 +27,12 @@ export default function StockPage() {
         }
         action={
           model.warehouseId ? (
-            <StockAdjustmentDialog items={model.catalogItems} onAdjust={model.adjust} />
+            <StockAdjustmentDialog
+              items={model.catalogItems}
+              stock={model.stock}
+              onRefresh={model.refreshStock}
+              onAdjust={model.adjust}
+            />
           ) : undefined
         }
       />

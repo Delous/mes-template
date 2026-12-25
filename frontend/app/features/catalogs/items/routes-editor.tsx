@@ -2,7 +2,7 @@
 
 import { Field, FormField, SelectField } from '@/components/form-fields';
 import type { ItemDto, OperationTypeDto, WorkstationDto } from '@/types/api';
-import { Button, Card, Flex, Text, TextField } from '@radix-ui/themes';
+import { Box, Button, Card, Flex, Grid, Text, TextField } from '@radix-ui/themes';
 import { Plus, Trash2 } from 'lucide-react';
 import { MaterialSource } from './material-source';
 import type { ItemRouteDraft } from './model';
@@ -173,7 +173,7 @@ function StepEditor({
           options={refs.posts}
           onChange={(value) => onChange({ ...step, workstation_id: Number(value) })}
         />
-        <FormField label="Трудоёмкость (мин, необязательно)">
+        <FormField label="Трудоёмкость">
           <TextField.Root
             type="number"
             min={0}
@@ -241,17 +241,32 @@ function MaterialRow({
   onDelete: () => void;
 }) {
   return (
-    <Flex gap="3" align="end" wrap="wrap" mt="2">
-      <MaterialSource material={material} items={items} routes={routes} onChange={onChange} />
+    <Grid
+      columns={{ initial: '7rem minmax(0, 1fr)', sm: 'minmax(0, 1fr) 7rem auto' }}
+      gap="2"
+      align="end"
+      mt="2"
+    >
+      <Box gridColumn={{ initial: '1 / -1', sm: 'auto' }} minWidth="0">
+        <MaterialSource material={material} items={items} routes={routes} onChange={onChange} />
+      </Box>
       <Field
         label="Количество"
         value={String(material.quantity)}
         onChange={(quantity) => onChange({ ...material, quantity })}
       />
-      <Button color="red" variant="soft" onClick={onDelete}>
+      <Button
+        color="red"
+        variant="soft"
+        onClick={onDelete}
+        aria-label="Удалить материал"
+        style={{ justifySelf: 'end' }}
+      >
         <Trash2 size={15} />
-        Удалить
+        <Box as="span" display={{ initial: 'none', sm: 'inline' }}>
+          Удалить
+        </Box>
       </Button>
-    </Flex>
+    </Grid>
   );
 }

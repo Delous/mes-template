@@ -174,6 +174,7 @@ export type OrderLinePayload = {
 };
 
 export type OrderPriority = 'medium' | 'high';
+export type OrderStatus = 'created' | 'reserved';
 
 export type UpdateOrderPayload = {
   priority?: OrderPriority | null;
@@ -194,7 +195,7 @@ export type OrderLineDto = {
 export type OrderDto = {
   id: number;
   number: string;
-  status: string;
+  status: OrderStatus;
   priority: OrderPriority | null;
   deadline: string | null;
   created_at: string;
