@@ -8,6 +8,8 @@ export type ItemRouteDraft = Omit<ItemRoute, 'steps'> & {
 };
 
 export type ItemDraft = {
+  input_warehouse_id: number | null;
+  output_warehouse_id: number | null;
   name: string;
   unit_id: number;
   description: string;
@@ -25,6 +27,8 @@ export type TreeNode = {
 export function emptyDraft(unit_id: number): ItemDraft {
   return {
     name: '',
+    input_warehouse_id: null,
+    output_warehouse_id: null,
     unit_id,
     description: '',
     is_product: false,
@@ -35,6 +39,8 @@ export function emptyDraft(unit_id: number): ItemDraft {
 export function fromItem(item: ItemDto): ItemDraft {
   return {
     name: item.name,
+    input_warehouse_id: item.input_warehouse_id,
+    output_warehouse_id: item.output_warehouse_id,
     unit_id: item.unit_id,
     description: item.description ?? '',
     is_product: item.is_product,
@@ -75,6 +81,8 @@ export function canSave(d: ItemDraft) {
 export function toItemPayload(draft: ItemDraft): ItemPayload {
   return {
     name: draft.name.trim(),
+    input_warehouse_id: draft.input_warehouse_id,
+    output_warehouse_id: draft.output_warehouse_id,
     unit_id: draft.unit_id,
     description: draft.description.trim() || null,
     is_product: draft.is_product,

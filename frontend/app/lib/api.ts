@@ -20,6 +20,7 @@ import type {
   UpdateOrderPayload,
   UpdateUserPayload,
   WarehouseDto,
+  StockMovementDto,
   StockAdjustment,
   WarehouseStockDto,
 } from '@/types/api';
@@ -192,6 +193,19 @@ export async function reserveOrder(id: number) {
 
 export async function getWarehouses() {
   const response = await apiClient.get<WarehouseDto[]>('/api/v1/warehouses');
+  return response.data;
+}
+
+export async function createWarehouse(name: string) {
+  const response = await apiClient.post<WarehouseDto>('/api/v1/warehouses', { name });
+  return response.data;
+}
+
+export async function getWarehouseHistory(id: number, page: number, size: number) {
+  const response = await apiClient.get<ListResponse<StockMovementDto>>(
+    `/api/v1/warehouses/${id}/history`,
+    { params: { page, size } },
+  );
   return response.data;
 }
 

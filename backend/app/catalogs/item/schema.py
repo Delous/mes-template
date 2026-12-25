@@ -58,6 +58,9 @@ def validate_routes(routes):
     return routes
 
 class RoutesMixin(BaseModel):
+    input_warehouse_id: int | None = Field(default=None, gt=0)
+    output_warehouse_id: int | None = Field(default=None, gt=0)
+
     @model_validator(mode="after")
     def check_routes(self):
         if self.routes is not None:

@@ -7,6 +7,7 @@ import { toItemPayload } from './model';
 import {
   createCatalogItem,
   getAllItems,
+  getWarehouses,
   getAllCatalog,
   getCatalog,
   getCatalogItem,
@@ -20,6 +21,7 @@ import type {
   ItemPayload,
   OperationTypeDto,
   UnitDto,
+  WarehouseDto,
   WorkstationDto,
 } from '@/types/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,6 +31,7 @@ export function useItemsPage() {
   const [items, setItems] = useState<ItemDto[]>([]);
   const [allItems, setAllItems] = useState<ItemDto[]>([]);
   const [units, setUnits] = useState<UnitDto[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseDto[]>([]);
   const [operationTypes, setOperationTypes] = useState<OperationTypeDto[]>([]);
   const [workstations, setWorkstations] = useState<WorkstationDto[]>([]);
   const [editorItem, setEditorItem] = useState<ItemDto | null>(null);
@@ -71,16 +74,18 @@ export function useItemsPage() {
   }, [page, query, setPage]);
   const loadReferences = useCallback(async () => {
     try {
-      const [all, us, ops, posts] = await Promise.all([
+      const [all, us, ops, posts, warehouses] = await Promise.all([
         getAllItems(false),
         getAllCatalog('units'),
         getAllCatalog('operation-types'),
         getAllCatalog('workstations'),
+        getWarehouses(),
       ]);
       setAllItems(all);
       setUnits(us);
       setOperationTypes(ops);
       setWorkstations(posts);
+      setWarehouses(warehouses);
     } catch (e) {
       setError(normalizeApiError(e));
     }
@@ -172,6 +177,7 @@ export function useItemsPage() {
   return {
     items,
     units,
+    warehouses,
     operationTypes,
     workstations,
     editorItem,

@@ -39,6 +39,9 @@ TASK_STATUS_FLOW: TaskStatusFlowType = {
         },
     },
     "in_progress": {
+        "cancelled": {
+            "roles": {"operator", "admin"},
+        },
         "blocked": {
             "roles": {"admin"},
         },

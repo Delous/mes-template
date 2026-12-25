@@ -13,6 +13,7 @@ from app.catalogs.item.schema import ItemCreate, ItemUpdate, ItemResponse
 from app.db.models.item import Item
 from app.db.models.operation_type import OperationType
 from app.db.models.unit import Unit
+from app.db.models.warehouse import Warehouse
 from app.db.models.workstation import Workstation
 from app.core.list_query import CatalogSort, catalog_order, search_filter
 
@@ -46,6 +47,9 @@ async def list_items(session: AsyncSession, page: int, size: int, include_delete
 async def get_item_by_id(session: AsyncSession, item_id: int) -> Item:
     return await get_active_or_404(session, Item, item_id, "Item", item_options())
 async def ensure_item_refs(session: AsyncSession, data: dict) -> None:
+    for key in ("input_warehouse_id", "output_warehouse_id"):
+        if data.get(key) is not None and await session.get(Warehouse, data[key]) is None:
+            raise HTTPException(404, "Склад не найден")
     for model, key, label in [(Unit, "unit_id", "Unit")]:
         if data.get(key) is not None: await ensure_active_exists(session, model, data[key], label)
     for route in data.get("routes") or []:
@@ -93,6 +97,8 @@ async def duplicate_item(session: AsyncSession, item_id: int, variant: bool) -> 
     suffix = "вариант" if variant else "копия"
     name = f"{source.name[:210]} ({suffix} {uuid4().hex[:12]})"
     item = Item(name=name, unit_id=source.unit_id, description=source.description,
+                input_warehouse_id=source.input_warehouse_id,
+                output_warehouse_id=source.output_warehouse_id,
                 routes=source.routes, is_product=source.is_product,
                 group_uuid=source.group_uuid if variant else uuid4(), is_main=not variant)
     session.add(item)

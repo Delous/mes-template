@@ -108,6 +108,8 @@ export type ItemRoute = {
 };
 
 export type ItemDto = BaseCatalogDto & {
+  input_warehouse_id: number | null;
+  output_warehouse_id: number | null;
   routes: ItemRoute[];
   group_uuid: string;
   is_main: boolean;
@@ -119,6 +121,8 @@ export type ItemDto = BaseCatalogDto & {
 };
 
 export type ItemPayload = {
+  input_warehouse_id?: number | null;
+  output_warehouse_id?: number | null;
   routes?: ItemRoute[];
   name: string;
   unit_id: number;
@@ -295,6 +299,21 @@ export type CycleConflictDetail = {
 };
 
 export type WarehouseDto = { id: number; name: string };
+export type StockMovementDto = {
+  operation_id: string;
+  action: 'add' | 'remove' | 'reserve' | 'release' | 'return';
+  created_at: string;
+  user_id: number;
+  user_name: string;
+  order_id: number | null;
+  lines: {
+    item_id: number;
+    task_id: number | null;
+    item_name: string;
+    quantity: string;
+    unit: string;
+  }[];
+};
 export type WarehouseStockDto = {
   id: number;
   warehouse_id: number;

@@ -13,7 +13,9 @@ from app.db.models.item import Item
 from app.db.models.task import Task, TaskDependency
 from app.db.models.order import Order
 from app.db.models.task_history import TaskHistory
-from app.stock import consume_task_reservations
+from app.stock import (
+    cancel_task_stock, close_reservations, missing_inputs, receive_output, reserve_missing_inputs,
+)
 from app.tasks.access import (
     can_view_task,
     task_status_order_expression,
@@ -46,17 +48,33 @@ def task_options():
     ]
 
 
-async def activate_ready_tasks(session: AsyncSession, order_id: int) -> None:
+async def activate_ready_tasks(
+    session: AsyncSession, order_id: int, user_id: int, *, initial: bool = False,
+) -> None:
     result = await session.execute(
         select(Task)
         .options(selectinload(Task.dependencies).selectinload(TaskDependency.depends_on_task))
         .where(Task.order_id == order_id, Task.status == "waiting")
+        .order_by(Task.id)
     )
     waiting_tasks = result.scalars().all()
 
     for task in waiting_tasks:
         if not any(link.depends_on_task.status != "done" for link in task.dependencies):
-            task.status = "to_do"
+            if initial:
+                # The stock planner has just reserved all inputs for ready steps.
+                task.status = "to_do"
+                continue
+            # Attribute later reservations of freshly manufactured parts to the
+            # employee who requested the order reservation.
+            requested_by = await session.scalar(
+                select(TaskHistory.changed_by_id).where(
+                    TaskHistory.task_id == task.id,
+                    TaskHistory.old_status == "waiting_reservation",
+                ).order_by(TaskHistory.id.desc()).limit(1)
+            )
+            ready = await reserve_missing_inputs(session, task, requested_by or user_id)
+            task.status = "to_do" if ready else "waiting_reservation"
 
 
 async def reset_dependent_tasks(session: AsyncSession, task: Task) -> None:
@@ -178,6 +196,13 @@ async def update_task(
         return await reject_quality_review(session, task, payload, user)
 
     old_status = task.status
+    if payload.status == "in_progress" and old_status == "to_do":
+        if await missing_inputs(session, task):
+            raise HTTPException(409, "Для задачи зарезервированы не все материалы")
+        await close_reservations(session, task.id, user.id, consume=True)
+    elif payload.status == "cancelled":
+        await cancel_task_stock(session, task, user.id)
+
     task.status = payload.status
 
     if payload.status == "in_progress":
@@ -204,10 +229,12 @@ async def update_task(
         )
     )
 
-    if task.status in {"done", "cancelled"}:
-        await consume_task_reservations(session, task.id)
+    if task.status == "done":
+        # Tasks started before the upgrade may still have outstanding reservations.
+        await close_reservations(session, task.id, user.id, consume=True)
+        await receive_output(session, task, user.id)
         await session.flush()
-        await activate_ready_tasks(session, task.order_id)
+        await activate_ready_tasks(session, task.order_id, user.id)
 
     await session.flush()
     return await get_task_record(session, task.id)

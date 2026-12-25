@@ -27,7 +27,8 @@ export function PageHeading({
       }
       action={
         <Flex gap="2" wrap="wrap">
-          {order?.status === 'created' ? (
+          {order?.status === 'created' ||
+          order?.tasks.some((task) => task.status === 'waiting_reservation') ? (
             <Button onClick={() => void handleReserve()} disabled={reserving}>
               {reserving ? 'Резервируем…' : 'Зарезервировать'}
             </Button>

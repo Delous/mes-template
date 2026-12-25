@@ -1,17 +1,17 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
+from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schema import UserPublic
 from app.db.models.order import Order
 from app.db.models.task_history import TaskHistory
-from app.db.models.warehouse import Reservation, Warehouse
+from app.db.models.warehouse import StockMovement
 from app.orders.planning import build_plan
-from app.stock import available_quantities, lock_stock
+from app.stock import available_quantities, lock_input_stock, reserve_missing_inputs, reserve_stock
 from app.tasks.planning import plan_step_tasks
 from app.tasks.service import activate_ready_tasks
 
@@ -76,14 +76,24 @@ def allocate_stock(order: Order, plans, snapshots) -> Allocation:
 
 
 async def reserve_materials(session: AsyncSession, order: Order, user: UserPublic) -> None:
+    if order.status == "reserved":
+        pending = [task for task in order.tasks if task.status == "waiting_reservation"]
+        if not pending:
+            raise HTTPException(409, "Заказ уже зарезервирован")
+        for task in pending:
+            if not await reserve_missing_inputs(session, task, user.id):
+                raise HTTPException(409, f"Недостаточно материалов для задачи №{task.id}")
+            task.status = "to_do"
+            session.add(TaskHistory(
+                task_id=task.id, changed_by_id=user.id,
+                old_status="waiting_reservation", new_status=task.status,
+            ))
+        await session.flush()
+        return
     if order.status != "created" or any(t.status != "waiting_reservation" for t in order.tasks):
         raise HTTPException(409, "Заказ уже зарезервирован или статус заданий изменился")
 
-    warehouse_id = await session.scalar(select(Warehouse.id).order_by(Warehouse.id).limit(1))
-    if warehouse_id is None:
-        raise HTTPException(409, "Склад не настроен")
-
-    stocks = await lock_stock(session, warehouse_id, stock_item_ids(order))
+    stocks = await lock_input_stock(session, stock_item_ids(order))
     available = await available_quantities(session, stocks)
     items, plans, snapshots = await build_plan(session, order.lines, available)
     allocation = allocate_stock(order, plans, snapshots)
@@ -95,17 +105,16 @@ async def reserve_materials(session: AsyncSession, order: Order, user: UserPubli
     if missing:
         raise HTTPException(409, "Недостаточно на складе: " + ", ".join(missing))
 
+    delivery_id = uuid4()
     for item_id, amount in allocation.direct.items():
         stocks[item_id].quantity -= amount
+        session.add(StockMovement(
+            stock=stocks[item_id], action="remove", quantity=amount,
+            operation_id=delivery_id, user_id=user.id, order_id=order.id,
+        ))
+    operation_id = uuid4()
     for (task_id, item_id), amount in allocation.by_task.items():
-        session.add(
-            Reservation(
-                stock_id=stocks[item_id].id,
-                order_id=order.id,
-                task_id=task_id,
-                quantity=amount,
-            )
-        )
+        reserve_stock(session, stocks[item_id], amount, order.id, task_id, user.id, operation_id)
 
     for task in order.tasks:
         if task.id in allocation.production:
@@ -119,7 +128,7 @@ async def reserve_materials(session: AsyncSession, order: Order, user: UserPubli
 
     order.status = "reserved"
     await session.flush()
-    await activate_ready_tasks(session, order.id)
+    await activate_ready_tasks(session, order.id, user.id, initial=True)
     for task in order.tasks:
         session.add(
             TaskHistory(

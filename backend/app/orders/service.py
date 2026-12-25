@@ -16,6 +16,7 @@ from app.db.models.task_history import TaskHistory
 from app.orders.planning import build_plan
 from app.orders.reservations import reserve_materials
 from app.orders.schema import CreateOrderRequest, UpdateOrderRequest
+from app.stock import cancel_task_stock
 from app.tasks.planning import plan_step_tasks
 
 
@@ -148,6 +149,13 @@ async def delete_order(session: AsyncSession, order_id: int, user: UserPublic) -
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 
+    active_tasks = await session.scalars(
+        select(Task).where(Task.order_id == order_id, Task.status.not_in(["done", "cancelled"]))
+        .order_by(Task.id)
+    )
+    for task in active_tasks:
+        await cancel_task_stock(session, task, user.id)
+        await session.flush()
     order_task_ids = select(Task.id).where(Task.order_id == order_id)
     await session.execute(
         delete(TaskDependency).where(
@@ -165,6 +173,8 @@ async def delete_order(session: AsyncSession, order_id: int, user: UserPublic) -
         .where(Task.order_id == order_id)
         .execution_options(synchronize_session=False)
     )
+    # Bulk deletion already handled tasks, including a previously loaded collection.
+    session.expire(order, ["tasks"])
     await session.delete(order)
     await session.flush()
 

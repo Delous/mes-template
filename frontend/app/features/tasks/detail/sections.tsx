@@ -149,6 +149,9 @@ function TaskActions({
     task.status === 'to_do' && ['admin', 'operator', 'reviewer'].includes(role ?? '');
   const canResume = task.status === 'blocked' && ['admin', 'operator'].includes(role ?? '');
   const canBlock = task.status === 'in_progress' && role === 'admin';
+  const canCancel =
+    (role === 'admin' && ['waiting', 'to_do', 'blocked', 'in_progress'].includes(task.status)) ||
+    (role === 'operator' && task.status === 'in_progress' && task.task_type === 'operation');
   const canCompleteOperation =
     task.status === 'in_progress' &&
     task.task_type === 'operation' &&
@@ -164,7 +167,7 @@ function TaskActions({
 
   return (
     <Flex gap="2" wrap="wrap" align="center">
-      {role === 'admin' && ['waiting', 'to_do', 'blocked'].includes(task.status) ? (
+      {canCancel ? (
         <Button
           size="2"
           color="red"

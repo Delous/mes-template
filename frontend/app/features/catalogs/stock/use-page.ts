@@ -13,11 +13,11 @@ import { useListQuery } from '@/lib/use-list-query';
 import type { ItemDto, StockAdjustment, UnitDto, WarehouseStockDto } from '@/types/api';
 import { pageSize } from '../items/model';
 
-export function useStockPage() {
+export function useStockPage(warehouseId: number) {
   const [stock, setStock] = useState<WarehouseStockDto[]>([]);
   const [catalogItems, setCatalogItems] = useState<ItemDto[]>([]);
   const [units, setUnits] = useState<UnitDto[]>([]);
-  const [warehouseId, setWarehouseId] = useState<number | null>(null);
+  const [warehouseName, setWarehouseName] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { query, setQuery, page, setPage } = useListQuery('name_asc');
@@ -26,17 +26,20 @@ export function useStockPage() {
     let active = true;
     async function load() {
       try {
-        const [warehouses, units, items] = await Promise.all([
+        if (!Number.isSafeInteger(warehouseId) || warehouseId <= 0)
+          throw new Error('Склад не найден');
+        const [warehouses, units, items, balances] = await Promise.all([
           getWarehouses(),
           getAllCatalog('units'),
           getAllItems(false),
+          getWarehouseStock(warehouseId),
         ]);
-        const id = warehouses[0]?.id;
-        const balances = id ? await getWarehouseStock(id) : [];
+        const warehouse = warehouses.find((entry) => entry.id === warehouseId);
+        if (!warehouse) throw new Error('Склад не найден');
         if (!active) return;
         setUnits(units);
         setCatalogItems(items);
-        setWarehouseId(id ?? null);
+        setWarehouseName(warehouse.name);
         setStock(balances);
       } catch (error) {
         if (active) setError(normalizeApiError(error));
@@ -48,7 +51,7 @@ export function useStockPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [warehouseId]);
 
   const filtered = useMemo(() => {
     const search = query.search.trim().toLocaleLowerCase('ru');
@@ -96,7 +99,7 @@ export function useStockPage() {
     total: filtered.length,
     catalogItems,
     units,
-    warehouseId,
+    warehouseName,
     query,
     setQuery,
     page,

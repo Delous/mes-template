@@ -21,6 +21,8 @@ class Item(Base, TimestampMixin, SoftDeleteMixin):
     is_main: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     name: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     is_product: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    input_warehouse_id: Mapped[int | None] = mapped_column(ForeignKey("warehouses.id"))
+    output_warehouse_id: Mapped[int | None] = mapped_column(ForeignKey("warehouses.id"))
     unit_id: Mapped[int] = mapped_column(
         ForeignKey("units.id"),
         nullable=False,

@@ -14,6 +14,7 @@ export function ItemDialog({
   model: Pick<
     PageModel,
     | 'units'
+    | 'warehouses'
     | 'operationTypes'
     | 'workstations'
     | 'editorItem'

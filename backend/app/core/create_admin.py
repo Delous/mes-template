@@ -4,8 +4,10 @@ import sys
 
 from pwdlib import PasswordHash
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
 from app.db.models.user import User
+from app.db.models.warehouse import DEFAULT_WAREHOUSE_NAME, Warehouse
 from app.db.session import SessionMaker
 
 
@@ -21,7 +23,11 @@ async def main():
         print("ADMIN_PASSWORD is required", file=sys.stderr)
         raise SystemExit(1)
 
-    async with SessionMaker() as session:
+    async with SessionMaker.begin() as session:
+        await session.execute(
+            insert(Warehouse).values(name=DEFAULT_WAREHOUSE_NAME)
+            .on_conflict_do_nothing(index_elements=[Warehouse.name])
+        )
         result = await session.execute(
             select(User).where(User.username == username)
         )
@@ -39,9 +45,9 @@ async def main():
         )
 
         session.add(admin)
-        await session.commit()
 
         print(f"Created admin: {username}")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

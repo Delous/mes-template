@@ -11,6 +11,7 @@ export function ItemBasics({
   model: Pick<
     PageModel,
     | 'units'
+    | 'warehouses'
     | 'draft'
     | 'setDraft'
     | 'editorItem'
@@ -35,6 +36,7 @@ export function ItemBasics({
     runAction,
   } = model;
   if (!draft) return null;
+  const warehouses = [{ id: 'default', name: 'По умолчанию' }, ...model.warehouses];
   return (
     <Card size="3">
       <Grid columns={{ initial: '1', md: '4fr 1fr' }} gap="3">
@@ -48,6 +50,24 @@ export function ItemBasics({
           value={draft.unit_id ? String(draft.unit_id) : ''}
           options={units}
           onChange={(value) => setDraft({ ...draft, unit_id: Number(value) })}
+        />
+      </Grid>
+      <Grid columns={{ initial: '1', sm: '2' }} gap="3" mt="3">
+        <SelectField
+          label="Склад списания материала"
+          value={String(draft.input_warehouse_id ?? 'default')}
+          options={warehouses}
+          onChange={(value) =>
+            setDraft({ ...draft, input_warehouse_id: value === 'default' ? null : Number(value) })
+          }
+        />
+        <SelectField
+          label="Склад приёмки результата"
+          value={String(draft.output_warehouse_id ?? 'default')}
+          options={warehouses}
+          onChange={(value) =>
+            setDraft({ ...draft, output_warehouse_id: value === 'default' ? null : Number(value) })
+          }
         />
       </Grid>
 

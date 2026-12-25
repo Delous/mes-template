@@ -86,7 +86,7 @@ export function useOrderPage() {
   }
 
   async function handleReserve() {
-    if (!order || reserving || order.status !== 'created') return;
+    if (!order || reserving) return;
     setReserving(true);
     setError(null);
     try {
