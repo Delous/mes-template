@@ -13,7 +13,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.db.models.item import Item
 
-DEFAULT_WAREHOUSE_NAME = "Склад по умолчанию"
+DEFAULT_WAREHOUSE_NAME = "Основной склад"
 
 
 class Warehouse(Base):

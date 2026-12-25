@@ -20,7 +20,7 @@ async def default_warehouse_id(session: AsyncSession) -> int:
         select(Warehouse.id).where(Warehouse.name == DEFAULT_WAREHOUSE_NAME)
     )
     if warehouse_id is None:
-        raise HTTPException(409, "Склад по умолчанию не настроен")
+        raise HTTPException(409, "Основной склад не настроен")
     return warehouse_id
 
 

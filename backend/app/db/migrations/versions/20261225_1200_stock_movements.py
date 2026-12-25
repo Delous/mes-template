@@ -10,12 +10,12 @@ depends_on = None
 
 def upgrade():
     op.execute("""
-        UPDATE warehouses SET name = 'Склад по умолчанию'
+        UPDATE warehouses SET name = 'Основной склад'
         WHERE id = 1 AND name = 'Основной склад'
-        AND NOT EXISTS (SELECT 1 FROM warehouses WHERE name = 'Склад по умолчанию')
+        AND NOT EXISTS (SELECT 1 FROM warehouses WHERE name = 'Основной склад')
     """)
     op.execute("""
-        INSERT INTO warehouses (name) VALUES ('Склад по умолчанию')
+        INSERT INTO warehouses (name) VALUES ('Основной склад')
         ON CONFLICT (name) DO NOTHING
     """)
     for field in ("input_warehouse_id", "output_warehouse_id"):
